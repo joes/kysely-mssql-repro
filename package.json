@@ -1,0 +1,13 @@
+{
+  "name": "kysely-mssql-repro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "all": "node all.mjs"
+  },
+  "dependencies": {
+    "kysely": "0.29.9",
+    "tarn": "3.1.2",
+    "tedious": "20.4.2"
+  }
+}
