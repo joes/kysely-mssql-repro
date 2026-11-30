@@ -2,7 +2,7 @@
 
 - `2208-rollback-hides-error.mjs` ([kysely#2208](https://github.com/kysely-org/kysely/issues/2208)): with `abortTransactionOnError: true`, a unique violation and a deadlock inside `db.transaction().execute()` both come out as 3903.
 - `2208-writes-after-abort.mjs` ([kysely#2208](https://github.com/kysely-org/kysely/issues/2208)): a callback that catches the error and keeps writing on `trx` leaves its later rows committed, and a controlled transaction still says `isRolledBack` false.
-- `isolation-level-stays.mjs`: the isolation level of a transaction stays on the pooled connection (same spid), and a plain update then fails with 3960.
+- `isolation-level-stays.mjs`: the isolation level of a transaction stays on the pooled connection (same spid), for all four levels, after a commit and after a rollback. After snapshot, a plain update then fails with 3960.
 - `failed-reset-loses-slot.mjs`: with `resetConnectionsOnRelease: true`, a connection the server ended never gives its pool place back.
 
 Each script runs alone too (`node isolation-level-stays.mjs`) and exits 1 when it reproduces, 0 when it does not, 2 when the setup is wrong.
@@ -48,9 +48,17 @@ REPRODUCED
 
 $ node isolation-level-stays.mjs
 SQL Server 15.0.4415.2, kysely 0.29.9, tedious 20.4.2
-as expected      after a commit, resetConnectionsOnRelease: true, spid 53 -> 53: isolation level (2 read committed, 5 snapshot): expected 2, got 2
-NOT AS EXPECTED  after a rollback, spid 53 -> 53: isolation level (2 read committed, 5 snapshot): expected 2, got 5
-NOT AS EXPECTED  after a commit, spid 53 -> 53: isolation level (2 read committed, 5 snapshot): expected 2, got 5
+levels: 1 read uncommitted, 2 read committed, 3 repeatable read, 4 serializable, 5 snapshot
+NOT AS EXPECTED  read uncommitted, after a commit, spid 53 -> 53: level: expected 2, got 1
+NOT AS EXPECTED  read uncommitted, after a rollback, spid 53 -> 53: level: expected 2, got 1
+NOT AS EXPECTED  repeatable read, after a commit, spid 53 -> 53: level: expected 2, got 3
+NOT AS EXPECTED  repeatable read, after a rollback, spid 53 -> 53: level: expected 2, got 3
+NOT AS EXPECTED  serializable, after a commit, spid 53 -> 53: level: expected 2, got 4
+NOT AS EXPECTED  serializable, after a rollback, spid 53 -> 53: level: expected 2, got 4
+NOT AS EXPECTED  snapshot, after a commit, spid 53 -> 53: level: expected 2, got 5
+NOT AS EXPECTED  snapshot, after a rollback, spid 53 -> 53: level: expected 2, got 5
+as expected      snapshot, after a commit, resetConnectionsOnRelease: true, spid 53 -> 53: level: expected 2, got 2
+NOT AS EXPECTED  snapshot, after a commit, spid 53 -> 53: level: expected 2, got 5
 NOT AS EXPECTED  a plain update on that connection that waited for another writer: expected updated, got error 3960
 REPRODUCED
 

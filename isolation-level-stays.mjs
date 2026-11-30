@@ -5,30 +5,33 @@ import { make, sql, describe, check, run, spid, blocked } from './db.mjs'
 const level = async (db) =>
   (await sql`select transaction_isolation_level as l from sys.dm_exec_sessions where session_id = @@spid`.execute(db)).rows[0].l
 
-async function round(name, config, fail) {
+async function round(isolation, end, config) {
   const db = make(config) // a pool of one connection
   const before = { spid: await spid(db), level: await level(db) }
   await db
     .transaction()
-    .setIsolationLevel('snapshot')
+    .setIsolationLevel(isolation)
     .execute(async (trx) => {
       await sql`select v from isolation_test`.execute(trx)
-      if (fail) throw new Error('roll back')
+      if (end === 'rollback') throw new Error('roll back')
     })
     .catch(() => {})
   const after = { spid: await spid(db), level: await level(db) }
-  const what = `${name}, spid ${before.spid} -> ${after.spid}: isolation level (2 read committed, 5 snapshot)`
-  check(what, String(before.level), String(after.level))
+  const reset = config?.resetConnectionsOnRelease ? ', resetConnectionsOnRelease: true' : ''
+  check(`${isolation}, after a ${end}${reset}, spid ${before.spid} -> ${after.spid}: level`, String(before.level), String(after.level))
   return db
 }
 
 await run(async (admin) => {
   await sql`drop table if exists isolation_test; create table isolation_test (id int primary key, v int)`.execute(admin)
   await sql`insert into isolation_test values (1, 0)`.execute(admin)
-  await (await round('after a commit, resetConnectionsOnRelease: true', { resetConnectionsOnRelease: true })).destroy()
-  await (await round('after a rollback', {}, true)).destroy()
-  const db = await round('after a commit', {})
+  console.log('levels: 1 read uncommitted, 2 read committed, 3 repeatable read, 4 serializable, 5 snapshot')
+  for (const isolation of ['read uncommitted', 'repeatable read', 'serializable', 'snapshot']) {
+    for (const end of ['commit', 'rollback']) await (await round(isolation, end)).destroy()
+  }
+  await (await round('snapshot', 'commit', { resetConnectionsOnRelease: true })).destroy()
 
+  const db = await round('snapshot', 'commit')
   const writer = make()
   const dbSpid = await spid(db)
   let update
