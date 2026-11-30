@@ -5,7 +5,7 @@ import * as Tedious from 'tedious'
 
 export { sql }
 
-const port = Number(process.env.MSSQL_PORT ?? 21433)
+const port = Number(process.env.MSSQL_PORT || 21433)
 const password = 'Repro_Passw0rd' // local-only, the same as in docker-compose.yml
 
 export function make({ tedious = {}, pool = {}, database = 'repro', onConnection, ...dialect } = {}) {

@@ -14,7 +14,11 @@ npm run all
 docker compose -p kysely-mssql-repro down -v
 ```
 
-On Kysely's CI image: `MSSQL_TAG=latest docker compose -p kysely-mssql-repro up -d --wait`.
+Two optional environment variables:
+
+- `MSSQL_PORT` (default `21433`): the host port, if 21433 is taken. `docker compose` and the scripts both read it, so export it in the shell you run both from. A `.env` file only reaches `docker compose`.
+- `MSSQL_TAG` (default `2019-CU30-ubuntu-20.04`): the SQL Server image tag, read by `docker compose` only. `latest` is Kysely's CI image. SQL Server 2019 or newer is required.
+
 All four reproduce 10 times of 10 on each of these (Node 24.22.2, kysely 0.29.9, tarn 3.1.2):
 
 | SQL Server | tedious 20.4.2 | tedious 20.3.9 |
